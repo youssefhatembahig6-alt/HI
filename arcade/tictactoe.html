@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tic-Tac-Toe — Arcade</title>
+  <style>
+    :root {
+      --bg: #140d24;
+      --surface: #25183a;
+      --surface-hover: #31204c;
+      --surface-cell: #1c1230;
+      --border: #3d2a5c;
+      --accent: #c084fc;
+      --accent-strong: #d8b4fe;
+      --accent-dim: rgba(192, 132, 252, 0.16);
+      --text: #f5f0ff;
+      --muted: #c4b5dd;
+      --x-color: #c084fc;
+      --o-color: #67e8f9;
+      --win-bg: rgba(192, 132, 252, 0.24);
+      --win-border: #c084fc;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem 1rem;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 26rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .top-nav {
+      display: flex;
+      justify-content: flex-start;
+    }
+
+    .home-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-height: 44px;
+      padding: 0.5rem 0.9rem;
+      border-radius: 0.625rem;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .home-link:hover {
+      background-color: var(--surface-hover);
+      border-color: var(--accent);
+      color: var(--accent-strong);
+    }
+
+    main.card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: clamp(1.25rem, 4vw, 1.75rem);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.15rem;
+    }
+
+    header.game-header {
+      width: 100%;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: clamp(1.5rem, 5vw, 1.85rem);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .scoreboard {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+    }
+
+    .score-pill {
+      background-color: var(--surface-cell);
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      padding: 0.5rem 0.4rem;
+      text-align: center;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .score-pill.active-turn {
+      border-color: var(--accent);
+      background-color: var(--accent-dim);
+    }
+
+    .score-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .score-label.mark-x {
+      color: var(--x-color);
+    }
+
+    .score-label.mark-o {
+      color: var(--o-color);
+    }
+
+    .score-value {
+      display: block;
+      font-size: 1.25rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .status {
+      width: 100%;
+      margin: 0;
+      min-height: 2.75rem;
+      padding: 0.55rem 0.9rem;
+      border-radius: 0.65rem;
+      background-color: var(--surface-cell);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .status.is-win {
+      border-color: var(--accent);
+      background-color: var(--win-bg);
+      color: var(--accent-strong);
+    }
+
+    .status.is-draw {
+      border-color: var(--muted);
+      color: var(--text);
+    }
+
+    .board {
+      width: 100%;
+      max-width: 20.5rem;
+      aspect-ratio: 1 / 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 0.6rem;
+    }
+
+    .cell {
+      appearance: none;
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      min-width: 44px;
+      min-height: 44px;
+      border: 2px solid var(--border);
+      border-radius: 0.75rem;
+      background-color: var(--surface-cell);
+      color: var(--text);
+      font: inherit;
+      font-size: clamp(2.1rem, 11vw, 3.1rem);
+      font-weight: 800;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease, box-shadow 0.14s ease;
+    }
+
+    .cell:hover:not([aria-disabled="true"]) {
+      background-color: var(--surface-hover);
+      border-color: var(--accent);
+    }
+
+    .cell:active:not([aria-disabled="true"]) {
+      transform: scale(0.96);
+    }
+
+    .cell[aria-disabled="true"] {
+      cursor: default;
+    }
+
+    .cell.mark-x {
+      color: var(--x-color);
+    }
+
+    .cell.mark-o {
+      color: var(--o-color);
+    }
+
+    .cell.is-winning {
+      background-color: var(--win-bg);
+      border-color: var(--win-border);
+      box-shadow: 0 0 0 2px rgba(192, 132, 252, 0.32);
+    }
+
+    .controls {
+      width: 100%;
+      display: flex;
+      gap: 0.65rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      flex: 1 1 8.5rem;
+      min-height: 44px;
+      padding: 0.65rem 1.15rem;
+      border-radius: 0.65rem;
+      font: inherit;
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      border: 2px solid var(--accent);
+      color: var(--bg);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-strong);
+      border-color: var(--accent-strong);
+    }
+
+    .btn-secondary {
+      background-color: transparent;
+      border: 2px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent-strong);
+      background-color: var(--accent-dim);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .home-link:focus-visible,
+    .cell:focus-visible,
+    .btn:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .home-link,
+      .score-pill,
+      .cell,
+      .btn {
+        transition: none;
+      }
+
+      .cell:active:not([aria-disabled="true"]),
+      .btn:active {
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <nav class="top-nav" aria-label="Breadcrumb navigation">
+      <a class="home-link" href="index.html">&larr; Back to Home</a>
+    </nav>
+
+    <main class="card" aria-labelledby="game-title">
+      <header class="game-header">
+        <h1 id="game-title">Tic-Tac-Toe</h1>
+        <p class="subtitle">Two-player classic &middot; X goes first</p>
+      </header>
+
+      <section class="scoreboard" aria-label="Scoreboard">
+        <div class="score-pill active-turn" id="pill-x">
+          <span class="score-label mark-x">Player X</span>
+          <span class="score-value" id="score-x">0</span>
+        </div>
+        <div class="score-pill" id="pill-draw">
+          <span class="score-label">Draws</span>
+          <span class="score-value" id="score-draw">0</span>
+        </div>
+        <div class="score-pill" id="pill-o">
+          <span class="score-label mark-o">Player O</span>
+          <span class="score-value" id="score-o">0</span>
+        </div>
+      </section>
+
+      <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true">
+        Player X's turn
+      </p>
+
+      <div id="board" class="board" role="group" aria-label="Tic-Tac-Toe board">
+        <button type="button" class="cell" data-index="0" aria-label="Row 1, Column 1, empty"></button>
+        <button type="button" class="cell" data-index="1" aria-label="Row 1, Column 2, empty"></button>
+        <button type="button" class="cell" data-index="2" aria-label="Row 1, Column 3, empty"></button>
+        <button type="button" class="cell" data-index="3" aria-label="Row 2, Column 1, empty"></button>
+        <button type="button" class="cell" data-index="4" aria-label="Row 2, Column 2, empty"></button>
+        <button type="button" class="cell" data-index="5" aria-label="Row 2, Column 3, empty"></button>
+        <button type="button" class="cell" data-index="6" aria-label="Row 3, Column 1, empty"></button>
+        <button type="button" class="cell" data-index="7" aria-label="Row 3, Column 2, empty"></button>
+        <button type="button" class="cell" data-index="8" aria-label="Row 3, Column 3, empty"></button>
+      </div>
+
+      <div class="controls">
+        <button type="button" id="restart" class="btn btn-primary">Restart Game</button>
+        <button type="button" id="reset-scores" class="btn btn-secondary">Reset Scores</button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const WIN_LINES = [
+        [0, 1, 2],
+        [3, 4, 5],
+        [6, 7, 8],
+        [0, 3, 6],
+        [1, 4, 7],
+        [2, 5, 8],
+        [0, 4, 8],
+        [2, 4, 6]
+      ];
+
+      const cells = Array.from(document.querySelectorAll(".cell"));
+      const statusEl = document.getElementById("status");
+      const restartBtn = document.getElementById("restart");
+      const resetScoresBtn = document.getElementById("reset-scores");
+      const scoreXEl = document.getElementById("score-x");
+      const scoreOEl = document.getElementById("score-o");
+      const scoreDrawEl = document.getElementById("score-draw");
+      const pillX = document.getElementById("pill-x");
+      const pillO = document.getElementById("pill-o");
+
+      let board = Array(9).fill("");
+      let currentPlayer = "X";
+      let gameOver = false;
+      let winningLine = null;
+      const scores = { X: 0, O: 0, draw: 0 };
+
+      function cellCoordLabel(index) {
+        const row = Math.floor(index / 3) + 1;
+        const col = (index % 3) + 1;
+        return "Row " + row + ", Column " + col;
+      }
+
+      function findWinLine() {
+        for (let i = 0; i < WIN_LINES.length; i++) {
+          const [a, b, c] = WIN_LINES[i];
+          if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+            return WIN_LINES[i];
+          }
+        }
+        return null;
+      }
+
+      function render() {
+        cells.forEach(function (cell, index) {
+          const mark = board[index];
+          const isWinCell = winningLine !== null && winningLine.includes(index);
+
+          cell.textContent = mark;
+          cell.classList.toggle("mark-x", mark === "X");
+          cell.classList.toggle("mark-o", mark === "O");
+          cell.classList.toggle("is-winning", isWinCell);
+
+          const disabled = gameOver || mark !== "";
+          cell.setAttribute("aria-disabled", disabled ? "true" : "false");
+
+          let stateDesc = mark === "" ? "empty" : "marked " + mark;
+          if (isWinCell) {
+            stateDesc += ", winning square";
+          }
+          cell.setAttribute("aria-label", cellCoordLabel(index) + ", " + stateDesc);
+        });
+
+        scoreXEl.textContent = String(scores.X);
+        scoreOEl.textContent = String(scores.O);
+        scoreDrawEl.textContent = String(scores.draw);
+
+        pillX.classList.toggle("active-turn", !gameOver && currentPlayer === "X");
+        pillO.classList.toggle("active-turn", !gameOver && currentPlayer === "O");
+
+        statusEl.classList.remove("is-win", "is-draw");
+        if (winningLine !== null) {
+          const winner = board[winningLine[0]];
+          statusEl.textContent = "Player " + winner + " wins!";
+          statusEl.classList.add("is-win");
+        } else if (gameOver) {
+          statusEl.textContent = "It's a draw!";
+          statusEl.classList.add("is-draw");
+        } else {
+          statusEl.textContent = "Player " + currentPlayer + "'s turn";
+        }
+      }
+
+      function handleMove(index) {
+        if (gameOver || board[index] !== "") {
+          return;
+        }
+
+        board[index] = currentPlayer;
+        winningLine = findWinLine();
+
+        if (winningLine !== null) {
+          gameOver = true;
+          scores[currentPlayer] += 1;
+        } else if (board.every(function (cell) { return cell !== ""; })) {
+          gameOver = true;
+          scores.draw += 1;
+        } else {
+          currentPlayer = currentPlayer === "X" ? "O" : "X";
+        }
+
+        render();
+      }
+
+      function restartGame() {
+        board = Array(9).fill("");
+        currentPlayer = "X";
+        gameOver = false;
+        winningLine = null;
+        render();
+        cells[0].focus();
+      }
+
+      function resetScores() {
+        scores.X = 0;
+        scores.O = 0;
+        scores.draw = 0;
+        restartGame();
+      }
+
+      cells.forEach(function (cell, index) {
+        cell.addEventListener("click", function () {
+          handleMove(index);
+        });
+
+        cell.addEventListener("keydown", function (event) {
+          const row = Math.floor(index / 3);
+          const col = index % 3;
+          let targetIndex = null;
+
+          if (event.key === "ArrowRight") {
+            targetIndex = row * 3 + ((col + 1) % 3);
+          } else if (event.key === "ArrowLeft") {
+            targetIndex = row * 3 + ((col + 2) % 3);
+          } else if (event.key === "ArrowDown") {
+            targetIndex = ((row + 1) % 3) * 3 + col;
+          } else if (event.key === "ArrowUp") {
+            targetIndex = ((row + 2) % 3) * 3 + col;
+          } else if (event.key === "Home") {
+            targetIndex = row * 3;
+          } else if (event.key === "End") {
+            targetIndex = row * 3 + 2;
+          }
+
+          if (targetIndex !== null) {
+            event.preventDefault();
+            cells[targetIndex].focus();
+          }
+        });
+      });
+
+      restartBtn.addEventListener("click", restartGame);
+      resetScoresBtn.addEventListener("click", resetScores);
+
+      render();
+    })();
+  </script>
+</body>
+</html>
