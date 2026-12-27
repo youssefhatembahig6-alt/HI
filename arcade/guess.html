@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Number Guess — Arcade</title>
+  <style>
+    :root {
+      --bg: #140d24;
+      --surface: #25183a;
+      --surface-elevated: #2f2049;
+      --accent: #c084fc;
+      --accent-hover: #d8b4fe;
+      --accent-soft: rgba(192, 132, 252, 0.16);
+      --text: #f5f0ff;
+      --muted: #c4b5dc;
+      --border: #3d2a5c;
+      --higher: #38bdf8;
+      --lower: #fbbf24;
+      --win: #4ade80;
+      --win-soft: rgba(74, 222, 128, 0.14);
+      --error: #f87171;
+      --error-soft: rgba(248, 113, 113, 0.14);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      background-image: radial-gradient(circle at top, rgba(192, 132, 252, 0.14), transparent 55%);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem 1rem;
+      line-height: 1.5;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 30rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    nav {
+      display: flex;
+      justify-content: flex-start;
+    }
+
+    .home-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-height: 44px;
+      padding: 0.5rem 0.9rem;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.625rem;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .home-link:hover {
+      background-color: var(--surface-elevated);
+      border-color: var(--accent);
+      color: var(--accent-hover);
+    }
+
+    .card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 1.75rem 1.5rem;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.4);
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 1.25rem;
+    }
+
+    h1 {
+      margin: 0 0 0.35rem;
+      font-size: clamp(1.5rem, 5vw, 1.85rem);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.625rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .stat {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 0.65rem 0.5rem;
+      text-align: center;
+    }
+
+    .stat-label {
+      display: block;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 0.15rem;
+    }
+
+    .stat-value {
+      display: block;
+      font-size: 1.15rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+    }
+
+    .range-track {
+      position: relative;
+      height: 0.5rem;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 1.25rem;
+    }
+
+    .range-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-hover));
+      border-radius: 999px;
+      transition: left 0.2s ease, width 0.2s ease;
+    }
+
+    .guess-form {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 0.625rem;
+    }
+
+    input[type="number"] {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 48px;
+      padding: 0.65rem 0.9rem;
+      background-color: var(--bg);
+      border: 2px solid var(--border);
+      border-radius: 0.625rem;
+      color: var(--text);
+      font: inherit;
+      font-size: 1.125rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input[type="number"]::placeholder {
+      color: var(--muted);
+      opacity: 0.7;
+      font-weight: 400;
+    }
+
+    input[type="number"]:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+
+    input[type="number"][aria-invalid="true"] {
+      border-color: var(--error);
+    }
+
+    input[type="number"]:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    button {
+      min-height: 48px;
+      padding: 0.65rem 1.25rem;
+      border-radius: 0.625rem;
+      font: inherit;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      border: 2px solid var(--accent);
+      color: var(--bg);
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      width: 100%;
+      background-color: var(--bg);
+      border: 2px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn-secondary.highlight {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: var(--bg);
+    }
+
+    .btn-secondary.highlight:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: var(--bg);
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .error-msg {
+      min-height: 1.25rem;
+      margin: 0;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--error);
+    }
+
+    .feedback {
+      min-height: 3.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1rem;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      font-weight: 600;
+      font-size: 1rem;
+      color: var(--muted);
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .feedback.is-higher {
+      border-color: var(--higher);
+      color: var(--higher);
+    }
+
+    .feedback.is-lower {
+      border-color: var(--lower);
+      color: var(--lower);
+    }
+
+    .feedback.is-win {
+      background-color: var(--win-soft);
+      border-color: var(--win);
+      color: var(--win);
+    }
+
+    .feedback.is-error {
+      background-color: var(--error-soft);
+      border-color: var(--error);
+      color: var(--error);
+    }
+
+    .history-section {
+      margin-bottom: 1.25rem;
+    }
+
+    .history-title {
+      margin: 0 0 0.5rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .history-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      min-height: 2rem;
+    }
+
+    .history-empty {
+      color: var(--muted);
+      font-size: 0.875rem;
+      opacity: 0.75;
+    }
+
+    .guess-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.875rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .guess-chip.higher {
+      border-color: rgba(56, 189, 248, 0.5);
+      color: var(--higher);
+    }
+
+    .guess-chip.lower {
+      border-color: rgba(251, 191, 36, 0.5);
+      color: var(--lower);
+    }
+
+    .guess-chip.win {
+      border-color: var(--win);
+      background-color: var(--win-soft);
+      color: var(--win);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 420px) {
+      .card {
+        padding: 1.25rem 1rem;
+      }
+
+      .input-row {
+        flex-direction: column;
+      }
+
+      .stats {
+        gap: 0.45rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav aria-label="Arcade navigation">
+      <a class="home-link" href="index.html">
+        <span aria-hidden="true">&larr;</span>
+        <span>Back to Home</span>
+      </a>
+    </nav>
+
+    <main class="card" aria-labelledby="game-title">
+      <header class="header">
+        <h1 id="game-title">Number Guess</h1>
+        <p id="game-instructions" class="subtitle">I'm thinking of a whole number from 1 to 100.</p>
+      </header>
+
+      <section class="stats" aria-label="Game statistics">
+        <div class="stat">
+          <span class="stat-label">Attempts</span>
+          <span id="attempts-count" class="stat-value">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Range</span>
+          <span id="range-display" class="stat-value">1&ndash;100</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Best</span>
+          <span id="best-score" class="stat-value">&mdash;</span>
+        </div>
+      </section>
+
+      <div class="range-track" aria-hidden="true">
+        <div id="range-fill" class="range-fill"></div>
+      </div>
+
+      <form id="guess-form" class="guess-form" novalidate>
+        <label for="guess-input">Your guess (1&ndash;100)</label>
+        <div class="input-row">
+          <input
+            id="guess-input"
+            name="guess"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            max="100"
+            step="1"
+            autocomplete="off"
+            placeholder="Enter 1–100"
+            aria-describedby="game-instructions error-msg"
+          >
+          <button id="submit-btn" class="btn-primary" type="submit">Guess</button>
+        </div>
+        <p id="error-msg" class="error-msg" role="alert" aria-live="assertive"></p>
+      </form>
+
+      <div id="feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true">
+        Enter a number between 1 and 100 to start.
+      </div>
+
+      <section class="history-section" aria-labelledby="history-heading">
+        <h2 id="history-heading" class="history-title">Previous Guesses</h2>
+        <ul id="history-list" class="history-list">
+          <li class="history-empty">No guesses yet.</li>
+        </ul>
+      </section>
+
+      <button id="restart-btn" class="btn-secondary" type="button">Restart Game</button>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const MIN = 1;
+      const MAX = 100;
+      const BEST_KEY = "arcade_guess_best_attempts";
+
+      const form = document.getElementById("guess-form");
+      const input = document.getElementById("guess-input");
+      const submitBtn = document.getElementById("submit-btn");
+      const restartBtn = document.getElementById("restart-btn");
+      const errorEl = document.getElementById("error-msg");
+      const feedbackEl = document.getElementById("feedback");
+      const attemptsEl = document.getElementById("attempts-count");
+      const rangeDisplayEl = document.getElementById("range-display");
+      const rangeFillEl = document.getElementById("range-fill");
+      const bestScoreEl = document.getElementById("best-score");
+      const historyListEl = document.getElementById("history-list");
+
+      let secretNumber = 0;
+      let attempts = 0;
+      let minPossible = MIN;
+      let maxPossible = MAX;
+      let guesses = [];
+      let gameOver = false;
+      let bestScore = readBestScore();
+
+      function readBestScore() {
+        try {
+          const raw = window.localStorage.getItem(BEST_KEY);
+          if (!raw) return null;
+          const parsed = Number.parseInt(raw, 10);
+          return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+        } catch (_err) {
+          return null;
+        }
+      }
+
+      function saveBestScore(value) {
+        bestScore = value;
+        try {
+          window.localStorage.setItem(BEST_KEY, String(value));
+        } catch (_err) {
+          // Ignore storage restrictions in private or file:// contexts.
+        }
+      }
+
+      function randomSecret() {
+        if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+          const buf = new Uint32Array(1);
+          const range = MAX - MIN + 1;
+          const maxUnbiased = Math.floor(0x100000000 / range) * range;
+          let value;
+          do {
+            window.crypto.getRandomValues(buf);
+            value = buf[0];
+          } while (value >= maxUnbiased);
+          return MIN + (value % range);
+        }
+        return Math.floor(Math.random() * (MAX - MIN + 1)) + MIN;
+      }
+
+      function setError(message) {
+        errorEl.textContent = message;
+        if (message) {
+          input.setAttribute("aria-invalid", "true");
+        } else {
+          input.removeAttribute("aria-invalid");
+        }
+      }
+
+      function setFeedback(message, stateClass) {
+        feedbackEl.textContent = message;
+        feedbackEl.className = stateClass ? "feedback " + stateClass : "feedback";
+      }
+
+      function updateStats() {
+        attemptsEl.textContent = String(attempts);
+        rangeDisplayEl.textContent = minPossible + "\u2013" + maxPossible;
+        bestScoreEl.textContent = bestScore === null ? "\u2014" : String(bestScore);
+
+        const totalSpan = MAX - MIN + 1;
+        const leftPct = ((minPossible - MIN) / totalSpan) * 100;
+        const widthPct = ((maxPossible - minPossible + 1) / totalSpan) * 100;
+        rangeFillEl.style.left = leftPct + "%";
+        rangeFillEl.style.width = Math.max(widthPct, 2) + "%";
+      }
+
+      function renderHistory() {
+        historyListEl.textContent = "";
+        if (guesses.length === 0) {
+          const empty = document.createElement("li");
+          empty.className = "history-empty";
+          empty.textContent = "No guesses yet.";
+          historyListEl.appendChild(empty);
+          return;
+        }
+
+        for (let i = 0; i < guesses.length; i += 1) {
+          const entry = guesses[i];
+          const li = document.createElement("li");
+          li.className = "guess-chip " + entry.outcome;
+
+          const numSpan = document.createElement("span");
+          numSpan.textContent = String(entry.value);
+
+          const iconSpan = document.createElement("span");
+          iconSpan.setAttribute("aria-hidden", "true");
+
+          const srSpan = document.createElement("span");
+          srSpan.className = "sr-only";
+
+          if (entry.outcome === "higher") {
+            iconSpan.textContent = "\u2191";
+            srSpan.textContent = " (too low, go higher)";
+          } else if (entry.outcome === "lower") {
+            iconSpan.textContent = "\u2193";
+            srSpan.textContent = " (too high, go lower)";
+          } else {
+            iconSpan.textContent = "\u2713";
+            srSpan.textContent = " (correct)";
+          }
+
+          li.appendChild(numSpan);
+          li.appendChild(iconSpan);
+          li.appendChild(srSpan);
+          historyListEl.appendChild(li);
+        }
+      }
+
+      function validateInput() {
+        const raw = input.value.trim();
+
+        if (input.validity && input.validity.badInput) {
+          return { error: "Please enter a valid whole number between " + MIN + " and " + MAX + "." };
+        }
+
+        if (raw === "") {
+          return { error: "Please enter a number between " + MIN + " and " + MAX + "." };
+        }
+
+        if (!/^[+-]?\d+$/.test(raw)) {
+          return { error: "Whole numbers only — decimals and symbols aren't allowed." };
+        }
+
+        const value = Number.parseInt(raw, 10);
+        if (!Number.isSafeInteger(value) || value < MIN || value > MAX) {
+          return { error: "Out of range — enter a number from " + MIN + " to " + MAX + "." };
+        }
+
+        if (guesses.some(function (entry) { return entry.value === value; })) {
+          return { error: "You already guessed " + value + ". Try a different number." };
+        }
+
+        return { value: value };
+      }
+
+      function handleWin(value) {
+        gameOver = true;
+        minPossible = value;
+        maxPossible = value;
+        guesses.push({ value: value, outcome: "win" });
+
+        if (bestScore === null || attempts < bestScore) {
+          saveBestScore(attempts);
+        }
+
+        const attemptWord = attempts === 1 ? "attempt" : "attempts";
+        setFeedback(
+          "You got it! " + value + " was the secret number in " + attempts + " " + attemptWord + ".",
+          "is-win"
+        );
+
+        input.disabled = true;
+        submitBtn.disabled = true;
+        restartBtn.textContent = "Play Again";
+        restartBtn.classList.add("highlight");
+
+        updateStats();
+        renderHistory();
+        restartBtn.focus();
+      }
+
+      function handleSubmit(event) {
+        event.preventDefault();
+        if (gameOver) return;
+
+        const result = validateInput();
+        if (result.error) {
+          setError(result.error);
+          input.focus();
+          return;
+        }
+
+        setError("");
+        const guess = result.value;
+        attempts += 1;
+
+        if (guess === secretNumber) {
+          handleWin(guess);
+          return;
+        }
+
+        if (guess < secretNumber) {
+          minPossible = Math.max(minPossible, guess + 1);
+          guesses.push({ value: guess, outcome: "higher" });
+          setFeedback(guess + " is too low — try a higher number.", "is-higher");
+        } else {
+          maxPossible = Math.min(maxPossible, guess - 1);
+          guesses.push({ value: guess, outcome: "lower" });
+          setFeedback(guess + " is too high — try a lower number.", "is-lower");
+        }
+
+        updateStats();
+        renderHistory();
+        input.value = "";
+        input.focus();
+      }
+
+      function startNewGame(announce) {
+        secretNumber = randomSecret();
+        attempts = 0;
+        minPossible = MIN;
+        maxPossible = MAX;
+        guesses = [];
+        gameOver = false;
+
+        input.disabled = false;
+        submitBtn.disabled = false;
+        input.value = "";
+        setError("");
+        restartBtn.textContent = "Restart Game";
+        restartBtn.classList.remove("highlight");
+
+        setFeedback(
+          announce
+            ? "New game started! Guess a number between 1 and 100."
+            : "Enter a number between 1 and 100 to start.",
+          ""
+        );
+
+        updateStats();
+        renderHistory();
+
+        if (announce) {
+          input.focus();
+        }
+      }
+
+      form.addEventListener("submit", handleSubmit);
+
+      input.addEventListener("input", function () {
+        if (errorEl.textContent) {
+          setError("");
+        }
+      });
+
+      restartBtn.addEventListener("click", function () {
+        startNewGame(true);
+      });
+
+      startNewGame(false);
+    })();
+  </script>
+</body>
+</html>
