@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clock</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --border: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem 1rem;
+      line-height: 1.5;
+    }
+
+    main {
+      width: 100%;
+      max-width: 480px;
+    }
+
+    .panel {
+      background-color: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 2rem clamp(1rem, 4vw, 1.5rem);
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 1.25rem;
+      font-size: 1.5rem;
+      font-weight: 600;
+    }
+
+    .clock-time {
+      display: block;
+      font-size: clamp(1.5rem, 8.2vw, 3.25rem);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      color: var(--accent);
+      line-height: 1.15;
+    }
+
+    .clock-date {
+      margin: 0.75rem 0 0;
+      font-size: 1rem;
+      color: var(--muted);
+    }
+
+    .controls {
+      margin-top: 1.75rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.75rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0.625rem 1.125rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--bg);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.95rem;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn[aria-pressed="true"] {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: var(--bg);
+      font-weight: 600;
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="panel" aria-labelledby="clock-title">
+      <h1 id="clock-title">Local Clock</h1>
+      <time id="clock-time" class="clock-time" aria-label="Current local time"></time>
+      <p id="clock-date" class="clock-date"></p>
+
+      <div class="controls">
+        <button id="format-toggle" class="btn" type="button" aria-pressed="false">
+          Use 12-hour format
+        </button>
+        <a class="btn" href="index.html">Back to Home</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const timeEl = document.getElementById("clock-time");
+      const dateEl = document.getElementById("clock-date");
+      const formatToggle = document.getElementById("format-toggle");
+      let use12Hour = false;
+
+      function pad(value) {
+        return String(value).padStart(2, "0");
+      }
+
+      function formatTime(now) {
+        const rawHours = now.getHours();
+        const minutes = pad(now.getMinutes());
+        const seconds = pad(now.getSeconds());
+
+        if (use12Hour) {
+          const period = rawHours >= 12 ? "PM" : "AM";
+          const hours = pad(rawHours % 12 || 12);
+          return hours + ":" + minutes + ":" + seconds + " " + period;
+        }
+
+        return pad(rawHours) + ":" + minutes + ":" + seconds;
+      }
+
+      function updateClock() {
+        const now = new Date();
+        timeEl.textContent = formatTime(now);
+        timeEl.setAttribute("datetime", now.toISOString());
+        dateEl.textContent = now.toLocaleDateString(undefined, {
+          weekday: "long",
+          year: "numeric",
+          month: "long",
+          day: "numeric"
+        });
+      }
+
+      formatToggle.addEventListener("click", function () {
+        use12Hour = !use12Hour;
+        formatToggle.setAttribute("aria-pressed", String(use12Hour));
+        formatToggle.textContent = use12Hour ? "Use 24-hour format" : "Use 12-hour format";
+        updateClock();
+      });
+
+      updateClock();
+      setInterval(updateClock, 1000);
+    })();
+  </script>
+</body>
+</html>

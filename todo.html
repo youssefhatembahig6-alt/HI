@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Todo</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --border: #334155;
+      --danger: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    main {
+      width: 100%;
+      max-width: 560px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+
+    .home-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .home-link:hover {
+      text-decoration: underline;
+    }
+
+    h1 {
+      margin: 0.25rem 0 1rem;
+      font-size: 1.5rem;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    form {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      min-height: 44px;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+    }
+
+    button {
+      min-height: 44px;
+      padding: 0.5rem 1rem;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button[type="submit"] {
+      background: var(--accent);
+      color: var(--bg);
+    }
+
+    button[type="submit"]:hover {
+      filter: brightness(1.1);
+    }
+
+    .remove {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--muted);
+      font-size: 0.875rem;
+      flex-shrink: 0;
+    }
+
+    .remove:hover {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    a:focus-visible,
+    input:focus-visible,
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    #feedback {
+      margin: 0.5rem 0 0;
+      min-height: 1.25rem;
+      font-size: 0.875rem;
+      color: var(--danger);
+    }
+
+    ul {
+      list-style: none;
+      margin: 0.75rem 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .task {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.5rem 0.75rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .task label {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex: 1;
+      min-width: 0;
+      min-height: 44px;
+      cursor: pointer;
+    }
+
+    .task input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      margin: 0;
+      flex-shrink: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .task span {
+      overflow-wrap: anywhere;
+    }
+
+    .task.done span {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    @media (max-width: 480px) {
+      main {
+        padding: 1rem;
+      }
+
+      form {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Navigation">
+      <a class="home-link" href="index.html">&larr; Home</a>
+    </nav>
+
+    <h1>Todo</h1>
+
+    <form id="todo-form" novalidate>
+      <label class="sr-only" for="task-input">New task</label>
+      <input
+        id="task-input"
+        type="text"
+        placeholder="Add a task"
+        autocomplete="off"
+        aria-describedby="feedback"
+      >
+      <button type="submit">Add</button>
+    </form>
+
+    <p id="feedback" role="alert"></p>
+
+    <ul id="task-list" aria-label="Tasks"></ul>
+  </main>
+
+  <script>
+    const form = document.getElementById("todo-form");
+    const input = document.getElementById("task-input");
+    const feedback = document.getElementById("feedback");
+    const list = document.getElementById("task-list");
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const text = input.value.trim();
+
+      if (!text) {
+        feedback.textContent = "Please enter a task.";
+        input.focus();
+        return;
+      }
+
+      feedback.textContent = "";
+
+      const item = document.createElement("li");
+      item.className = "task";
+
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+
+      const textSpan = document.createElement("span");
+      textSpan.textContent = text;
+
+      checkbox.addEventListener("change", () => {
+        item.classList.toggle("done", checkbox.checked);
+      });
+
+      const removeButton = document.createElement("button");
+      removeButton.type = "button";
+      removeButton.className = "remove";
+      removeButton.textContent = "Remove";
+      removeButton.setAttribute("aria-label", "Remove " + text);
+      removeButton.addEventListener("click", () => {
+        const next = item.nextElementSibling || item.previousElementSibling;
+        item.remove();
+        (next ? next.querySelector("input") : input).focus();
+      });
+
+      label.append(checkbox, textSpan);
+      item.append(label, removeButton);
+      list.append(item);
+
+      input.value = "";
+      input.focus();
+    });
+
+    input.addEventListener("input", () => {
+      if (feedback.textContent && input.value.trim()) {
+        feedback.textContent = "";
+      }
+    });
+  </script>
+</body>
+</html>
