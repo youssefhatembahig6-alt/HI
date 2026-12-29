@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stopwatch</title>
+  <link rel="stylesheet" href="tools.css">
+  <style>
+    .stopwatch-display { font-size: clamp(1.8rem, 8vw, 3.5rem); font-variant-numeric: tabular-nums; text-align: center; overflow-wrap: anywhere; }
+    .stopwatch-laps { padding-left: 2rem; font-variant-numeric: tabular-nums; }
+    .stopwatch-laps li { padding: .4rem 0; overflow-wrap: anywhere; }
+    .stopwatch-controls button { min-height: 44px; }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="index.html">← Home</a>
+    <h1>Stopwatch</h1>
+    <p class="muted">Track elapsed time and record laps. Time is shown as hours:minutes:seconds.hundredths.</p>
+    <div id="elapsed" class="result stopwatch-display" role="timer" aria-label="Elapsed time" aria-live="off">00:00:00.00</div>
+    <div class="row stopwatch-controls">
+      <button id="toggle" type="button">Start</button>
+      <button id="lap" class="secondary" type="button" disabled>Lap</button>
+      <button id="reset" class="secondary" type="button" disabled>Reset</button>
+    </div>
+    <p id="status" class="muted" role="status" aria-atomic="true">Ready.</p>
+    <section aria-labelledby="laps-heading">
+      <h2 id="laps-heading">Lap times</h2>
+      <p id="empty-laps" class="muted">No laps recorded yet.</p>
+      <ol id="laps" class="stopwatch-laps"></ol>
+    </section>
+    <p class="muted">Keep this page open to preserve your stopwatch and laps. Reloading clears them.</p>
+  </main>
+  <script>
+    'use strict';
+    const elapsedDisplay = document.getElementById('elapsed');
+    const toggleButton = document.getElementById('toggle');
+    const lapButton = document.getElementById('lap');
+    const resetButton = document.getElementById('reset');
+    const status = document.getElementById('status');
+    const laps = document.getElementById('laps');
+    const emptyLaps = document.getElementById('empty-laps');
+    let running = false;
+    let accumulated = 0;
+    let startedAt = 0;
+    let lastLapAt = 0;
+    let lapCount = 0;
+    let animationId = null;
+
+    function formatTime(milliseconds) {
+      const hundredths = Math.floor(milliseconds / 10);
+      const pad = value => String(value).padStart(2, '0');
+      return `${pad(Math.floor(hundredths / 360000))}:${pad(Math.floor(hundredths / 6000) % 60)}:${pad(Math.floor(hundredths / 100) % 60)}.${pad(hundredths % 100)}`;
+    }
+
+    // Frames only refresh the display; monotonic timestamps measure elapsed time.
+    function elapsedTime() {
+      return accumulated + (running ? performance.now() - startedAt : 0);
+    }
+
+    function render() {
+      elapsedDisplay.textContent = formatTime(elapsedTime());
+    }
+
+    function tick() {
+      render();
+      if (running) animationId = requestAnimationFrame(tick);
+    }
+
+    toggleButton.addEventListener('click', () => {
+      if (running) {
+        accumulated = elapsedTime();
+        running = false;
+        cancelAnimationFrame(animationId);
+        animationId = null;
+        toggleButton.textContent = 'Resume';
+        status.textContent = `Paused at ${formatTime(accumulated)}.`;
+        render();
+      } else {
+        startedAt = performance.now();
+        running = true;
+        toggleButton.textContent = 'Pause';
+        status.textContent = accumulated > 0 ? 'Stopwatch resumed.' : 'Stopwatch started.';
+        tick();
+      }
+      lapButton.disabled = !running;
+      resetButton.disabled = false;
+    });
+
+    lapButton.addEventListener('click', () => {
+      if (!running) return;
+      const total = elapsedTime();
+      const duration = total - lastLapAt;
+      lastLapAt = total;
+      lapCount += 1;
+      const item = document.createElement('li');
+      item.textContent = `${formatTime(duration)} — total ${formatTime(total)}`;
+      laps.appendChild(item);
+      emptyLaps.hidden = true;
+      status.textContent = `Lap ${lapCount}: ${formatTime(duration)}. Total ${formatTime(total)}.`;
+    });
+
+    resetButton.addEventListener('click', () => {
+      running = false;
+      cancelAnimationFrame(animationId);
+      animationId = null;
+      accumulated = 0;
+      startedAt = 0;
+      lastLapAt = 0;
+      lapCount = 0;
+      laps.replaceChildren();
+      emptyLaps.hidden = false;
+      toggleButton.textContent = 'Start';
+      lapButton.disabled = true;
+      resetButton.disabled = true;
+      render();
+      status.textContent = 'Stopwatch reset. Ready.';
+      toggleButton.focus();
+    });
+  </script>
+</body>
+</html>

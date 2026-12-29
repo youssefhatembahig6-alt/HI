@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Word Counter</title>
+  <link rel="stylesheet" href="tools.css">
+  <style>
+    .words-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+      gap: 0.75rem;
+      margin: 1rem 0;
+    }
+
+    .words-stat {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .words-stat-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+
+    #words-input {
+      width: 100%;
+      min-height: 11rem;
+      resize: vertical;
+    }
+
+    .words-actions {
+      margin-top: 0.75rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="index.html">← Home</a>
+    <h1>Word Counter</h1>
+
+    <label for="words-input">Text to analyze</label>
+    <textarea
+      id="words-input"
+      rows="8"
+      placeholder="Type or paste text here…"
+      aria-describedby="words-hint"
+    ></textarea>
+
+    <div class="row words-actions">
+      <span id="words-hint" class="muted">Counts update live as you type.</span>
+      <button type="button" id="words-clear" class="secondary" disabled>Clear</button>
+    </div>
+
+    <section class="words-stats" aria-label="Live text counts" aria-live="polite" aria-atomic="false">
+      <div class="result words-stat">
+        <span class="muted" id="label-words">Words</span>
+        <output id="count-words" class="words-stat-value" for="words-input" aria-labelledby="label-words">0</output>
+      </div>
+      <div class="result words-stat">
+        <span class="muted" id="label-chars">Characters</span>
+        <output id="count-chars" class="words-stat-value" for="words-input" aria-labelledby="label-chars">0</output>
+      </div>
+      <div class="result words-stat">
+        <span class="muted" id="label-lines">Nonempty lines</span>
+        <output id="count-lines" class="words-stat-value" for="words-input" aria-labelledby="label-lines">0</output>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const input = document.getElementById("words-input");
+      const clearBtn = document.getElementById("words-clear");
+      const wordsOut = document.getElementById("count-words");
+      const charsOut = document.getElementById("count-chars");
+      const linesOut = document.getElementById("count-lines");
+
+      const wordSegmenter =
+        typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+          ? new Intl.Segmenter(undefined, { granularity: "word" })
+          : null;
+
+      const graphemeSegmenter =
+        typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+          ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+          : null;
+
+      // Fallback regex matching Unicode letter/number tokens (with internal apostrophes/hyphens)
+      const fallbackWordPattern = /[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu;
+      const lineSplitPattern = /\r\n|\r|\n|\u2028|\u2029/;
+
+      function countCharacters(text) {
+        if (!text) return 0;
+        // Normalize CRLF to a single newline before counting user-perceived characters
+        const normalized = text.replace(/\r\n/g, "\n");
+        if (graphemeSegmenter) {
+          let count = 0;
+          for (const _ of graphemeSegmenter.segment(normalized)) {
+            count += 1;
+          }
+          return count;
+        }
+        return Array.from(normalized).length;
+      }
+
+      function countWords(text) {
+        const trimmed = text.trim();
+        if (!trimmed) return 0;
+        if (wordSegmenter) {
+          let count = 0;
+          for (const segment of wordSegmenter.segment(trimmed)) {
+            if (segment.isWordLike) {
+              count += 1;
+            }
+          }
+          return count;
+        }
+        const matches = trimmed.match(fallbackWordPattern);
+        return matches ? matches.length : 0;
+      }
+
+      function countNonemptyLines(text) {
+        if (!text) return 0;
+        const lines = text.split(lineSplitPattern);
+        let count = 0;
+        for (let i = 0; i < lines.length; i += 1) {
+          if (lines[i].trim().length > 0) {
+            count += 1;
+          }
+        }
+        return count;
+      }
+
+      function analyzeText(text) {
+        return {
+          words: countWords(text),
+          characters: countCharacters(text),
+          nonemptyLines: countNonemptyLines(text)
+        };
+      }
+
+      function render() {
+        const value = input.value;
+        const stats = analyzeText(value);
+        wordsOut.textContent = stats.words.toLocaleString();
+        charsOut.textContent = stats.characters.toLocaleString();
+        linesOut.textContent = stats.nonemptyLines.toLocaleString();
+        clearBtn.disabled = value.length === 0;
+      }
+
+      input.addEventListener("input", render);
+
+      clearBtn.addEventListener("click", function () {
+        input.value = "";
+        render();
+        input.focus();
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
