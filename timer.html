@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Countdown Timer</title>
+<link rel="stylesheet" href="tools.css">
+<style>
+  .timer-display {
+    font-size: clamp(3rem, 18vw, 5.5rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    margin: 1rem 0;
+    letter-spacing: .03em;
+    line-height: 1.1;
+  }
+  .timer-display.done { color: #ff6b6b; }
+  .field { display: flex; flex-direction: column; gap: .25rem; flex: 1 1 8rem; min-width: 7rem; }
+  .field input { width: 100%; box-sizing: border-box; }
+  .error { color: #ff8a8a; min-height: 1.4em; margin: .5rem 0; }
+  .banner { border: 2px solid currentColor; border-radius: 8px; padding: .75rem 1rem; margin: .75rem 0; font-weight: 700; text-align: center; }
+  .banner[hidden] { display: none; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #7aa7ff; outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  @media (prefers-reduced-motion: no-preference) {
+    .banner.flash { animation: pulse 1s ease-in-out 3; }
+    @keyframes pulse { 50% { opacity: .35; } }
+  }
+</style>
+</head>
+<body>
+<main>
+  <a href="index.html">← Home</a>
+  <h1>Countdown Timer</h1>
+
+  <form id="form" novalidate>
+    <div class="row">
+      <div class="field">
+        <label for="min">Minutes (0–999)</label>
+        <input id="min" type="number" inputmode="numeric" min="0" max="999" step="1" value="5" aria-describedby="err">
+      </div>
+      <div class="field">
+        <label for="sec">Seconds (0–59)</label>
+        <input id="sec" type="number" inputmode="numeric" min="0" max="59" step="1" value="0" aria-describedby="err">
+      </div>
+    </div>
+    <p id="err" class="error" role="alert"></p>
+
+    <div class="timer-display" id="display" role="timer" aria-label="Time remaining">05:00</div>
+    <p class="muted" id="status" aria-live="polite">Ready.</p>
+
+    <div class="row">
+      <button type="submit" id="start">Start</button>
+      <button type="button" id="pause" class="secondary" disabled>Pause</button>
+      <button type="button" id="reset" class="secondary">Reset</button>
+    </div>
+  </form>
+
+  <div id="done" class="result banner" role="alert" hidden>⏰ Time's up!</div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var minEl = $('min'), secEl = $('sec'), errEl = $('err'), dispEl = $('display'),
+      statusEl = $('status'), startBtn = $('start'), pauseBtn = $('pause'),
+      resetBtn = $('reset'), doneEl = $('done');
+  var baseTitle = document.title;
+
+  var state = 'idle';       // idle | running | paused | done
+  var remainingMs = 0;      // remaining when not running
+  var deadline = 0;         // performance.now() timestamp when running
+  var timeoutId = null;
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmt(ms) {
+    var s = Math.ceil(Math.max(0, ms) / 1000);
+    return pad(Math.floor(s / 60)) + ':' + pad(s % 60);
+  }
+  function setError(msg) { errEl.textContent = msg || ''; minEl.setAttribute('aria-invalid', msg ? 'true' : 'false'); secEl.setAttribute('aria-invalid', msg ? 'true' : 'false'); }
+
+  // Strict parse: whole non-negative integer; a truly empty field counts as 0,
+  // but a non-numeric entry (validity.badInput) is rejected. Pure: no side effects.
+  function parseField(el, name, max) {
+    if (el.validity && el.validity.badInput) return { error: name + ' must be a whole number.', el: el };
+    var raw = el.value.trim();
+    if (raw === '') return { n: 0 };
+    if (!/^\d+$/.test(raw)) return { error: name + ' must be a whole number of 0 or more.', el: el };
+    var n = parseInt(raw, 10);
+    if (n > max) return { error: name + ' must be between 0 and ' + max + '.', el: el };
+    return { n: n };
+  }
+  // Returns { ms } or { error, el }.
+  function readInputs() {
+    var m = parseField(minEl, 'Minutes', 999);
+    if (m.error) return m;
+    var s = parseField(secEl, 'Seconds', 59);
+    if (s.error) return s;
+    if (m.n === 0 && s.n === 0) return { error: 'Enter a duration greater than zero.', el: minEl };
+    return { ms: (m.n * 60 + s.n) * 1000 };
+  }
+  function previewMs() { var r = readInputs(); return r.error ? 0 : r.ms; }
+
+  function lockInputs(lock) { minEl.disabled = secEl.disabled = lock; }
+  function clearTimer() { if (timeoutId !== null) { clearTimeout(timeoutId); timeoutId = null; } }
+
+  function render(ms) {
+    var t = fmt(ms);
+    dispEl.textContent = t;
+    if (state === 'running') document.title = t + ' – ' + baseTitle;
+  }
+
+  // Drift-resistant: remaining time is always derived from a fixed deadline on the
+  // monotonic clock, never from counting ticks. The timeout only schedules redraws.
+  function tick() {
+    timeoutId = null;
+    if (state !== 'running') return;
+    var left = deadline - performance.now();
+    if (left <= 0) { finish(); return; }
+    render(left);
+    // Wake up just after the next whole-second boundary (ceil display changes there).
+    var delay = (left % 1000) + 5;
+    timeoutId = setTimeout(tick, Math.min(delay, 1000));
+  }
+
+  function start() {
+    var r = readInputs();
+    if (r.error) { setError(r.error); r.el.focus(); return; }
+    setError('');
+    remainingMs = r.ms;
+    doneEl.hidden = true;
+    dispEl.classList.remove('done');
+    state = 'running';
+    deadline = performance.now() + remainingMs;
+    lockInputs(true);
+    startBtn.disabled = true;
+    pauseBtn.disabled = false;
+    pauseBtn.textContent = 'Pause';
+    statusEl.textContent = 'Running.';
+    render(remainingMs);
+    clearTimer();
+    tick();
+  }
+
+  function pause() {
+    if (state === 'running') {
+      remainingMs = deadline - performance.now();
+      if (remainingMs <= 0) { finish(); return; }
+      clearTimer();
+      state = 'paused';
+      pauseBtn.textContent = 'Resume';
+      statusEl.textContent = 'Paused at ' + fmt(remainingMs) + '.';
+      document.title = baseTitle;
+      render(remainingMs);
+    } else if (state === 'paused') {
+      state = 'running';
+      deadline = performance.now() + remainingMs;
+      pauseBtn.textContent = 'Pause';
+      statusEl.textContent = 'Running.';
+      tick();
+    }
+  }
+
+  function reset() {
+    clearTimer();
+    state = 'idle';
+    remainingMs = 0;
+    lockInputs(false);
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+    pauseBtn.textContent = 'Pause';
+    doneEl.hidden = true;
+    dispEl.classList.remove('done');
+    document.title = baseTitle;
+    statusEl.textContent = 'Ready.';
+    setError('');
+    dispEl.textContent = fmt(previewMs());
+  }
+
+  function beep() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      var ctx = new AC(), t0 = ctx.currentTime;
+      for (var i = 0; i < 3; i++) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = 880;
+        g.gain.setValueAtTime(0.0001, t0 + i * 0.4);
+        g.gain.exponentialRampToValueAtTime(0.25, t0 + i * 0.4 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.4 + 0.3);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t0 + i * 0.4); o.stop(t0 + i * 0.4 + 0.32);
+      }
+      setTimeout(function () { ctx.close(); }, 1600);
+    } catch (e) { /* audio optional */ }
+  }
+
+  function finish() {
+    clearTimer();
+    state = 'done';
+    remainingMs = 0;
+    dispEl.textContent = '00:00';
+    dispEl.classList.add('done');
+    lockInputs(false);
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+    pauseBtn.textContent = 'Pause';
+    statusEl.textContent = 'Finished.';
+    document.title = "⏰ Time's up! – " + baseTitle;
+    doneEl.hidden = false;
+    doneEl.classList.remove('flash');
+    void doneEl.offsetWidth;
+    doneEl.classList.add('flash');
+    beep();
+  }
+
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (state === 'idle' || state === 'done') start();
+  });
+  pauseBtn.addEventListener('click', pause);
+  resetBtn.addEventListener('click', reset);
+
+  // Keep the idle preview in sync with the inputs (00:00 when zero or invalid).
+  function onInput() {
+    if (state !== 'idle' && state !== 'done') return;
+    setError('');
+    dispEl.textContent = fmt(previewMs());
+    if (state === 'done') {
+      doneEl.hidden = true;
+      dispEl.classList.remove('done');
+      document.title = baseTitle;
+      statusEl.textContent = 'Ready.';
+      state = 'idle';
+    }
+  }
+  minEl.addEventListener('input', onInput);
+  secEl.addEventListener('input', onInput);
+
+  // Resync immediately when the tab becomes visible again (timers may be throttled).
+  document.addEventListener('visibilitychange', function () {
+    if (state === 'running' && !document.hidden) { clearTimer(); tick(); }
+  });
+
+  reset();
+})();
+</script>
+</body>
+</html>

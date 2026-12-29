@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unit Converter</title>
+  <link rel="stylesheet" href="tools.css">
+  <style>
+    .converter-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      flex: 1 1 11rem;
+      min-width: 0;
+    }
+
+    .field > * {
+      margin: 0;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+    }
+
+    .units-row {
+      align-items: flex-end;
+    }
+
+    .swap-wrap {
+      flex: 0 0 auto;
+    }
+
+    .swap-wrap button {
+      margin: 0;
+      white-space: nowrap;
+    }
+
+    .result-value {
+      margin: 0;
+      font-size: 1.75rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      word-break: break-word;
+    }
+
+    .result-equation {
+      margin: 0.35rem 0 0;
+      font-variant-numeric: tabular-nums;
+      word-break: break-word;
+    }
+
+    .result-note {
+      margin: 0.5rem 0 0;
+      font-size: 0.9rem;
+    }
+
+    .result[data-state="error"] .result-value {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #f87171;
+    }
+
+    input[aria-invalid="true"] {
+      border-color: #f87171;
+    }
+
+    .hint {
+      margin: 0;
+      font-size: 0.875rem;
+    }
+
+    @media (max-width: 480px) {
+      .swap-wrap {
+        flex: 1 1 100%;
+      }
+
+      .swap-wrap button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="index.html">← Home</a>
+    <h1>Unit Converter</h1>
+    <p class="muted">Convert length, mass, and temperature with live output.</p>
+
+    <form class="converter-form" id="converter-form" novalidate>
+      <div class="row">
+        <div class="field">
+          <label for="category">Category</label>
+          <select id="category" name="category">
+            <option value="length">Length</option>
+            <option value="mass">Mass</option>
+            <option value="temperature">Temperature</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="value-input">Value</label>
+          <input
+            id="value-input"
+            name="value"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="e.g. -40, 12.5"
+            aria-describedby="value-hint"
+          >
+        </div>
+      </div>
+
+      <div class="row units-row">
+        <div class="field">
+          <label for="from-unit">From</label>
+          <select id="from-unit" name="from-unit"></select>
+        </div>
+
+        <div class="swap-wrap">
+          <button
+            type="button"
+            id="swap-btn"
+            class="secondary"
+            aria-label="Swap from and to units"
+          >⇄ Swap</button>
+        </div>
+
+        <div class="field">
+          <label for="to-unit">To</label>
+          <select id="to-unit" name="to-unit"></select>
+        </div>
+      </div>
+
+      <section class="result" id="result" aria-live="polite" aria-atomic="true" data-state="blank">
+        <p class="result-value" id="result-value">—</p>
+        <p class="result-equation muted" id="result-equation">Enter a value to convert.</p>
+        <p class="result-note muted" id="result-note" hidden></p>
+      </section>
+
+      <p class="hint muted" id="value-hint">
+        Accepts integers, decimals, negative numbers, and scientific notation (for example: -273.15, 0.5, 1.5e3).
+      </p>
+    </form>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const CATEGORIES = {
+        length: {
+          defaultFrom: "m",
+          defaultTo: "ft",
+          units: [
+            { id: "mm", label: "Millimeter (mm)", symbol: "mm", toBase: 0.001 },
+            { id: "cm", label: "Centimeter (cm)", symbol: "cm", toBase: 0.01 },
+            { id: "m", label: "Meter (m)", symbol: "m", toBase: 1 },
+            { id: "km", label: "Kilometer (km)", symbol: "km", toBase: 1000 },
+            { id: "in", label: "Inch (in)", symbol: "in", toBase: 0.0254 },
+            { id: "ft", label: "Foot (ft)", symbol: "ft", toBase: 0.3048 },
+            { id: "yd", label: "Yard (yd)", symbol: "yd", toBase: 0.9144 },
+            { id: "mi", label: "Mile (mi)", symbol: "mi", toBase: 1609.344 }
+          ]
+        },
+        mass: {
+          defaultFrom: "kg",
+          defaultTo: "lb",
+          units: [
+            { id: "mg", label: "Milligram (mg)", symbol: "mg", toBase: 0.001 },
+            { id: "g", label: "Gram (g)", symbol: "g", toBase: 1 },
+            { id: "kg", label: "Kilogram (kg)", symbol: "kg", toBase: 1000 },
+            { id: "t", label: "Metric ton (t)", symbol: "t", toBase: 1000000 },
+            { id: "oz", label: "Ounce (oz)", symbol: "oz", toBase: 28.349523125 },
+            { id: "lb", label: "Pound (lb)", symbol: "lb", toBase: 453.59237 }
+          ]
+        },
+        temperature: {
+          defaultFrom: "C",
+          defaultTo: "F",
+          units: [
+            { id: "C", label: "Celsius (°C)", symbol: "°C" },
+            { id: "F", label: "Fahrenheit (°F)", symbol: "°F" },
+            { id: "K", label: "Kelvin (K)", symbol: "K" }
+          ]
+        }
+      };
+
+      const NUMBER_PATTERN = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+      const formEl = document.getElementById("converter-form");
+      const categoryEl = document.getElementById("category");
+      const valueInputEl = document.getElementById("value-input");
+      const fromUnitEl = document.getElementById("from-unit");
+      const toUnitEl = document.getElementById("to-unit");
+      const swapBtnEl = document.getElementById("swap-btn");
+      const resultEl = document.getElementById("result");
+      const resultValueEl = document.getElementById("result-value");
+      const resultEquationEl = document.getElementById("result-equation");
+      const resultNoteEl = document.getElementById("result-note");
+
+      function getUnit(categoryKey, unitId) {
+        return CATEGORIES[categoryKey].units.find(function (u) {
+          return u.id === unitId;
+        });
+      }
+
+      function parseNumberInput(raw) {
+        const trimmed = raw.trim();
+        if (trimmed === "") {
+          return { state: "blank" };
+        }
+        if (!NUMBER_PATTERN.test(trimmed)) {
+          return {
+            state: "invalid",
+            message: "Enter a valid number (e.g. -40, 12.5, or 1.5e3)."
+          };
+        }
+        const value = Number(trimmed);
+        if (!Number.isFinite(value)) {
+          return {
+            state: "invalid",
+            message: "Number is out of supported range."
+          };
+        }
+        return {
+          state: "valid",
+          value: value === 0 ? 0 : value
+        };
+      }
+
+      function convertTemperature(value, fromId, toId) {
+        if (fromId === toId) {
+          return value;
+        }
+        if (fromId === "C" && toId === "F") {
+          return (value * 9) / 5 + 32;
+        }
+        if (fromId === "F" && toId === "C") {
+          return ((value - 32) * 5) / 9;
+        }
+        if (fromId === "C" && toId === "K") {
+          return value + 273.15;
+        }
+        if (fromId === "K" && toId === "C") {
+          return value - 273.15;
+        }
+        if (fromId === "F" && toId === "K") {
+          return ((value + 459.67) * 5) / 9;
+        }
+        if (fromId === "K" && toId === "F") {
+          return (value * 9) / 5 - 459.67;
+        }
+        return NaN;
+      }
+
+      function convertValue(categoryKey, value, fromId, toId) {
+        if (fromId === toId) {
+          return value;
+        }
+        if (categoryKey === "temperature") {
+          return convertTemperature(value, fromId, toId);
+        }
+        const fromUnit = getUnit(categoryKey, fromId);
+        const toUnit = getUnit(categoryKey, toId);
+        if (!fromUnit || !toUnit) {
+          return NaN;
+        }
+        return (value * fromUnit.toBase) / toUnit.toBase;
+      }
+
+      function isBelowAbsoluteZero(value, unitId) {
+        const eps = 1e-9;
+        if (unitId === "K") return value < -eps;
+        if (unitId === "C") return value < -273.15 - eps;
+        if (unitId === "F") return value < -459.67 - eps;
+        return false;
+      }
+
+      function trimTrailingZeros(str) {
+        if (str.indexOf(".") === -1) {
+          return str;
+        }
+        return str.replace(/\.?0+$/, "");
+      }
+
+      function formatNumber(rawValue) {
+        const value = rawValue === 0 ? 0 : rawValue;
+        if (value === 0) {
+          return "0";
+        }
+
+        const cleaned = Number(value.toPrecision(12));
+        if (cleaned === 0) {
+          return "0";
+        }
+        const abs = Math.abs(cleaned);
+
+        if (abs >= 1e12 || abs < 1e-6) {
+          const parts = cleaned.toExponential(5).split("e");
+          return trimTrailingZeros(parts[0]) + "e" + parts[1];
+        }
+
+        if (abs < 1) {
+          const sig = Number(cleaned.toPrecision(6));
+          const magnitude = Math.floor(Math.log10(Math.abs(sig)));
+          const decimals = Math.max(0, Math.min(12, 5 - magnitude));
+          return trimTrailingZeros(sig.toFixed(decimals));
+        }
+
+        return trimTrailingZeros(cleaned.toFixed(6));
+      }
+
+      function populateUnits(categoryKey) {
+        const category = CATEGORIES[categoryKey];
+        fromUnitEl.textContent = "";
+        toUnitEl.textContent = "";
+
+        category.units.forEach(function (unit) {
+          const fromOption = document.createElement("option");
+          fromOption.value = unit.id;
+          fromOption.textContent = unit.label;
+          fromUnitEl.appendChild(fromOption);
+
+          const toOption = document.createElement("option");
+          toOption.value = unit.id;
+          toOption.textContent = unit.label;
+          toUnitEl.appendChild(toOption);
+        });
+
+        fromUnitEl.value = category.defaultFrom;
+        toUnitEl.value = category.defaultTo;
+      }
+
+      function setNote(text) {
+        if (text) {
+          resultNoteEl.textContent = text;
+          resultNoteEl.hidden = false;
+        } else {
+          resultNoteEl.textContent = "";
+          resultNoteEl.hidden = true;
+        }
+      }
+
+      function updateResult() {
+        const categoryKey = categoryEl.value;
+        const fromId = fromUnitEl.value;
+        const toId = toUnitEl.value;
+        const parsed = parseNumberInput(valueInputEl.value);
+
+        if (parsed.state === "blank") {
+          valueInputEl.removeAttribute("aria-invalid");
+          resultEl.dataset.state = "blank";
+          resultValueEl.textContent = "—";
+          resultEquationEl.textContent = "Enter a value to convert.";
+          setNote("");
+          return;
+        }
+
+        if (parsed.state === "invalid") {
+          valueInputEl.setAttribute("aria-invalid", "true");
+          resultEl.dataset.state = "error";
+          resultValueEl.textContent = parsed.message;
+          resultEquationEl.textContent = "Check the value field and try again.";
+          setNote("");
+          return;
+        }
+
+        const converted = convertValue(categoryKey, parsed.value, fromId, toId);
+        if (!Number.isFinite(converted)) {
+          valueInputEl.setAttribute("aria-invalid", "true");
+          resultEl.dataset.state = "error";
+          resultValueEl.textContent = "Result is out of supported range.";
+          resultEquationEl.textContent = "Try a smaller magnitude value.";
+          setNote("");
+          return;
+        }
+
+        const fromUnit = getUnit(categoryKey, fromId);
+        const toUnit = getUnit(categoryKey, toId);
+        const formattedInput = formatNumber(parsed.value);
+        const formattedOutput = formatNumber(converted);
+
+        valueInputEl.removeAttribute("aria-invalid");
+        resultEl.dataset.state = "ok";
+        resultValueEl.textContent = formattedOutput + " " + toUnit.symbol;
+        resultEquationEl.textContent =
+          formattedInput + " " + fromUnit.symbol + " = " + formattedOutput + " " + toUnit.symbol;
+
+        if (categoryKey === "temperature" && isBelowAbsoluteZero(parsed.value, fromId)) {
+          setNote("Note: Input is below absolute zero (-273.15 °C / -459.67 °F / 0 K).");
+        } else {
+          setNote("");
+        }
+      }
+
+      function swapUnits() {
+        const prevFrom = fromUnitEl.value;
+        fromUnitEl.value = toUnitEl.value;
+        toUnitEl.value = prevFrom;
+        updateResult();
+      }
+
+      formEl.addEventListener("submit", function (event) {
+        event.preventDefault();
+        updateResult();
+      });
+
+      categoryEl.addEventListener("change", function () {
+        populateUnits(categoryEl.value);
+        updateResult();
+      });
+
+      valueInputEl.addEventListener("input", updateResult);
+      fromUnitEl.addEventListener("change", updateResult);
+      toUnitEl.addEventListener("change", updateResult);
+      swapBtnEl.addEventListener("click", swapUnits);
+
+      populateUnits(categoryEl.value);
+      updateResult();
+    })();
+  </script>
+</body>
+</html>

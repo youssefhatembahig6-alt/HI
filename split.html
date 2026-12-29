@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bill Splitter</title>
+<link rel="stylesheet" href="tools.css">
+<style>
+  .field { display: flex; flex-direction: column; gap: .25rem; flex: 1 1 10rem; }
+  .field input { width: 100%; box-sizing: border-box; }
+  .err { color: #ff8a8a; min-height: 1.2em; margin: 0; font-size: .9rem; }
+  .shares { list-style: none; padding: 0; margin: .5rem 0 0; }
+  .shares li { display: flex; justify-content: space-between; gap: 1rem; padding: .2rem 0; }
+</style>
+</head>
+<body>
+<main>
+<a href="index.html">← Home</a>
+<h1>Bill Splitter</h1>
+<form id="f" novalidate>
+  <div class="row">
+    <div class="field">
+      <label for="bill">Bill amount</label>
+      <input id="bill" type="number" inputmode="decimal" min="0" step="0.01" max="1000000000" value="" aria-describedby="e-bill" autocomplete="off">
+      <p class="err" id="e-bill" role="alert"></p>
+    </div>
+    <div class="field">
+      <label for="tip">Tip %</label>
+      <input id="tip" type="number" inputmode="decimal" min="0" step="any" value="15" aria-describedby="e-tip" autocomplete="off">
+      <p class="err" id="e-tip" role="alert"></p>
+    </div>
+    <div class="field">
+      <label for="people">People</label>
+      <input id="people" type="number" inputmode="numeric" min="1" step="1" value="2" aria-describedby="e-people" autocomplete="off">
+      <p class="err" id="e-people" role="alert"></p>
+    </div>
+  </div>
+</form>
+<div class="result" aria-live="polite">
+  <div>Tip: <strong id="tipOut">—</strong></div>
+  <div>Total: <strong id="totalOut">—</strong></div>
+  <div class="muted" id="note"></div>
+  <ul class="shares" id="shares"></ul>
+</div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var MAX_BILL_C = 100000000000n, MAX_TIP = 10000, MAX_PEOPLE = 1000000n;
+  var touched = {};
+
+  // Pure logic (BigInt, exact). Returns {errors, result}.
+  function compute(billS, tipS, peopleS) {
+    var errors = {}, m;
+    billS = billS.trim(); tipS = tipS.trim(); peopleS = peopleS.trim();
+    var billC = null, tipN = null, tipD = 1n, n = null;
+    if (billS === "") errors.bill = "Bill is required.";
+    else if (!(m = /^(?=\.?\d)(\d*)(?:\.(\d*))?$/.exec(billS))) errors.bill = "Enter a plain non-negative amount like 42.50.";
+    else if ((m[2] || "").length > 2 && /[1-9]/.test(m[2].slice(2))) errors.bill = "Bill can have at most 2 decimal places (no fractions of a cent).";
+    else {
+      billC = BigInt(m[1] || "0") * 100n + BigInt(((m[2] || "") + "00").slice(0, 2));
+      if (billC > MAX_BILL_C) { errors.bill = "Bill is too large (max 1,000,000,000.00)."; billC = null; }
+    }
+    if (tipS === "") errors.tip = "Tip is required.";
+    else if (!(m = /^(?=\.?\d)(\d*)(?:\.(\d*))?$/.exec(tipS))) errors.tip = "Enter a plain non-negative percentage like 15 or 12.5.";
+    else if ((m[2] || "").length > 4 && /[1-9]/.test(m[2].slice(4))) errors.tip = "Tip can have at most 4 decimal places.";
+    else if ((tipN = BigInt(m[1] || "0") * 10000n + BigInt(((m[2] || "") + "0000").slice(0, 4))) > BigInt(MAX_TIP) * 10000n) {
+      errors.tip = "Tip is too large (max " + MAX_TIP + "%).";
+      tipN = null;
+    } else {
+      // tipN = percent * 10^4
+      tipD = 1000000n;                              // 100 * 10^4
+    }
+    if (peopleS === "") errors.people = "People is required.";
+    else if (!/^\d+$/.test(peopleS) || BigInt(peopleS) < 1n) errors.people = "Enter a whole number of at least 1.";
+    else if (BigInt(peopleS) > MAX_PEOPLE) errors.people = "Too many people (max 1,000,000).";
+    else n = BigInt(peopleS);
+    if (billC === null || tipN === null || n === null) return { errors: errors, result: null };
+    var tipC = (billC * tipN * 2n + tipD) / (2n * tipD);   // round half up
+    var total = billC + tipC;
+    var base = total / n, extra = total - base * n;
+    return { errors: errors, result: { tipC: tipC, total: total, base: base, extra: extra, n: n } };
+  }
+
+  var fmt = function (c) {
+    var s = c.toString(); while (s.length < 3) s = "0" + s;
+    var w = s.slice(0, -2).replace(/\B(?=(\d{3})+$)/g, ",");
+    return "$" + w + "." + s.slice(-2);
+  };
+
+  function line(list, label, amount) {
+    var li = document.createElement("li");
+    var a = document.createElement("span"), b = document.createElement("strong");
+    a.textContent = label; b.textContent = amount;
+    li.appendChild(a); li.appendChild(b); list.appendChild(li);
+  }
+
+  function update() {
+    var inp = {};
+    ["bill", "tip", "people"].forEach(function (id) {
+      var el = $(id);
+      inp[id] = el.validity.badInput ? "x" : el.value;
+    });
+    var r = compute(inp.bill, inp.tip, inp.people);
+    ["bill", "tip", "people"].forEach(function (id) {
+      var show = touched[id] && r.errors[id];
+      $("e-" + id).textContent = show ? r.errors[id] : "";
+      $(id).setAttribute("aria-invalid", show ? "true" : "false");
+    });
+    var list = $("shares");
+    list.innerHTML = "";
+    if (!r.result) {
+      $("tipOut").textContent = $("totalOut").textContent = "—";
+      $("note").textContent = "";
+      return;
+    }
+    var x = r.result;
+    $("tipOut").textContent = fmt(x.tipC);
+    $("totalOut").textContent = fmt(x.total);
+    $("note").textContent = x.extra > 0n
+      ? "Shares differ by 1¢ so they add up exactly."
+      : "Everyone pays the same.";
+    if (x.n <= 10n) {
+      for (var i = 0n; i < x.n; i++) line(list, "Person " + (i + 1n), fmt(x.base + (i < x.extra ? 1n : 0n)));
+    } else {
+      if (x.extra > 0n) line(list, x.extra + " " + (x.extra === 1n ? "person pays" : "people pay"), fmt(x.base + 1n) + " each");
+      if (x.n - x.extra > 0n) line(list, (x.n - x.extra) + " " + (x.n - x.extra === 1n ? "person pays" : "people pay"), fmt(x.base) + " each");
+    }
+  }
+
+  ["bill", "tip", "people"].forEach(function (id) {
+    $(id).addEventListener("input", function () { touched[id] = true; update(); });
+    $(id).addEventListener("blur", function () { touched[id] = true; update(); });
+  });
+  $("f").addEventListener("submit", function (e) { e.preventDefault(); });
+  update();
+})();
+</script>
+</body>
+</html>
